@@ -56,6 +56,24 @@ export function normalizeWordNumberCans(line, language) {
   };
 }
 
+const DESCRIPTOR = String.raw`(?:\w+less|bone-in|skin-on|skin-off|deboned|skinned)`;
+const DESCRIPTOR_COMMA = new RegExp(
+  String.raw`(\b${DESCRIPTOR}),\s*(?=${DESCRIPTOR}\s+\p{L})`,
+  'giu',
+);
+
+/**
+ * Joins comma-separated describing words in front of a noun, so that
+ * "2 boneless, skinless chicken thighs" is not split at the comma. A list
+ * after the noun ("chicken, boneless, skinless") is left alone.
+ *
+ * @param {string} line - The ingredient line to process
+ * @returns {string} - The line with those commas removed
+ */
+export function joinLeadingDescriptors(line) {
+  return line.replace(DESCRIPTOR_COMMA, '$1 ');
+}
+
 /**
  * Extracts comma-separated additional content from ingredient line.
  * Uses negative lookbehind/ahead to avoid splitting numbers like "1,500".
@@ -65,6 +83,7 @@ export function normalizeWordNumberCans(line, language) {
  */
 export function extractCommaAdditional(line) {
   const additionalParts = [];
+  line = joinLeadingDescriptors(line);
   const commaAdditionalRegex = /(?<![0-9]),\s*([^,]+)\s*(?![0-9])/g;
   let commaMatch;
 

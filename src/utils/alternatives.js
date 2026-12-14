@@ -1,4 +1,5 @@
 import {getUnitSystem} from './parser-helpers.js';
+import {splitNoteAlternatives} from './or-split.js';
 
 /**
  * Handle alternative parsing (e.g., fragments in additional notes, slash-separated, etc.).
@@ -48,6 +49,8 @@ export function processAlternatives({
       includeUnitSystems,
       includeAlternatives: false,
     });
+    // A note with a number in it is not an amount of 0: "(if using kansui, use .5 g…)"
+    if (alt && Number(alt.quantity) === 0 && alt.unit) return false;
     const meaningful =
       alt &&
       (alt.unit ||
@@ -76,6 +79,51 @@ export function processAlternatives({
   if (includeAlternatives && additionalParts.length) {
     const kept = [];
     additionalParts.forEach(part => {
+      // English notes with "or": "(or 1 lb)", "(or spinach)"
+      const noteSplit = language === 'eng' ? splitNoteAlternatives(part) : null;
+      if (noteSplit) {
+        const unused = [];
+        noteSplit.alternatives.forEach(({text, hasQty}) => {
+          // An option after "or" is one, even when it says "cut" or "chunk"
+          const alt = parseFn(text, language, {
+            includeUnitSystems,
+            includeAlternatives: false,
+          });
+          if (!alt || (!alt.ingredient && !(hasQty && alt.quantity))) {
+            unused.push(text);
+            return;
+          }
+          // "(or 1L)": what is left after the number is the unit itself
+          const afterNumber = text
+            .replace(/^[\d\s.,/¼½¾⅐⅑⅒⅓⅔⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞–-]+/, '')
+            .trim()
+            .toLowerCase();
+          const ingredientIsUnit =
+            hasQty &&
+            alt.unit &&
+            (alt.ingredient || '').toLowerCase() === afterNumber;
+          alternatives.push({
+            quantity: hasQty ? alt.quantity : null,
+            unit: hasQty ? alt.unit : null,
+            unitPlural: hasQty ? alt.unitPlural : null,
+            symbol: hasQty ? alt.symbol : null,
+            ingredient: ingredientIsUnit ? null : alt.ingredient,
+            additional: alt.additional || null,
+            instructions: alt.instructions,
+            minQty: hasQty ? alt.minQty : null,
+            maxQty: hasQty ? alt.maxQty : null,
+            originalString: text,
+          });
+        });
+        const note = [noteSplit.note, ...unused].filter(Boolean).join(' or ');
+        if (note) kept.push(note);
+        return;
+      }
+      // A note that still has "or" in it is prose: "(scrubbed or peeled)"
+      if (language === 'eng' && /(?:^|\s)or(?:\s|$)/i.test(part)) {
+        kept.push(part);
+        return;
+      }
       if (!tryAddAlternative(part)) {
         kept.push(part);
       }
@@ -357,8 +405,9 @@ export function handleFallbackAlternatives(
     return alternatives;
   }
 
-  // Fallback: extract from "or" when consumed during range parsing
-  if (/\bor\b/i.test(originalString)) {
+  // Fallback: extract from "or" when consumed during range parsing.
+  // English lines had their "or" split off at the start (see or-split.js).
+  if (language !== 'eng' && /\bor\b/i.test(originalString)) {
     const splitParts = originalString.split(/\bor\b/i);
     if (splitParts.length >= 2) {
       const primaryPart = splitParts.shift().trim();

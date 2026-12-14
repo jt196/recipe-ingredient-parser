@@ -35,6 +35,7 @@ import {
   processOrAlternatives,
   cleanupAlternatives,
 } from './utils/alternatives';
+import {splitOrAlternatives, parseSplitAlternatives} from './utils/or-split';
 import {
   buildFlagRegexes,
   safeReplace,
@@ -149,6 +150,23 @@ export function parse(ingredientString, language, options = {}) {
   // 2) Remove list markers
   ingredientLine = removeListMarkers(ingredientLine);
   originalString = ingredientLine;
+
+  // 2b) Split "or" alternatives off and parse each option on its own
+  if (includeAlternatives && language === 'eng' && !options.skipOrSplit) {
+    const split = splitOrAlternatives(ingredientLine, instructionWords);
+    if (split) {
+      const result = parseSplitAlternatives(
+        split,
+        originalString,
+        language,
+        options,
+        parse,
+        instructionWords,
+      );
+      if (hadOptionalLabel) result.optional = true;
+      return result;
+    }
+  }
 
   // 3) Initialize additional parts tracking
   let additionalParts = [];
@@ -602,9 +620,10 @@ export function parse(ingredientString, language, options = {}) {
   quantity = rangeQuantity;
 
   // Process "or" alternatives (e.g., "1 cup flour or 2 cups sugar")
+  // English lines had their "or" split off at the start (see or-split.js)
   const orResult = processOrAlternatives(
     ingredient,
-    includeAlternatives,
+    includeAlternatives && language !== 'eng',
     alternatives,
     language,
     includeUnitSystems,

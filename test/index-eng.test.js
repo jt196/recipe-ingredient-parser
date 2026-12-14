@@ -904,7 +904,8 @@ describe('recipe parser eng', () => {
       const res = parse('1/2 teaspoon black or white pepper', 'eng', opts);
       expect(res.quantity).to.equal(0.5);
       expect(res.unit).to.equal('teaspoon');
-      expect(res.ingredient).to.equal('black');
+      // "black" shares the noun of "white pepper"
+      expect(res.ingredient).to.equal('black pepper');
       expect(res.alternatives?.[0].ingredient).to.equal('white pepper');
       expect(res.alternatives?.[0].quantity).to.equal(null);
       expect(res.alternatives?.[0].unit).to.equal(null);
@@ -945,7 +946,8 @@ describe('recipe parser eng', () => {
       expect(result.alternatives[0].quantity).to.equal(null);
       expect(result.alternatives[0].unit).to.equal(null);
       expect(result.alternatives[0].ingredient).to.equal('marinara sauce');
-      expect(result.instructions).to.include('homemade');
+      // "homemade" describes the alternative, not the store-bought sauce
+      expect(result.alternatives[0].instructions).to.include('homemade');
     });
 
     it('parses half package with attached size descriptor cleanly', () => {
@@ -1393,7 +1395,11 @@ describe('recipe parser eng', () => {
       );
       expect(res.unit).to.equal('teaspoon');
       expect(res.ingredient).to.equal('black peppercorns');
-      expect(res.instructions).to.include.members(['freshly ground', 'whole']);
+      expect(res.instructions).to.include('freshly ground');
+      // "whole" belongs to the other option
+      expect(res.alternatives?.[0].ingredient).to.equal(
+        'whole black peppercorns',
+      );
     });
 
     it('parses raw chopped almonds', () => {
