@@ -367,7 +367,8 @@ export function fixSizeAdjectiveSpacing(ingredient) {
   const spacerWords = ['small', 'large', 'medium', 'healthy', 'scant'];
   let result = ingredient;
   spacerWords.forEach(word => {
-    const re = new RegExp(`${word}(?=[A-Za-z])`, 'gi');
+    // "smallonions" → "small onions", but not "smaller" or "largest"
+    const re = new RegExp(`${word}(?=[A-Za-z])(?!(?:er|est|ish|ly)\\b)`, 'gi');
     result = result.replace(re, `${word} `);
   });
   return result;
