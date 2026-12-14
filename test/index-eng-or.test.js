@@ -10,6 +10,28 @@ import {parse} from '../src/index';
 // primary's ("1 tbsp coconut or olive oil": 1 tbsp of either).
 const CASES = [
   [
+    '1 1/2 lbs boneless, skinless chicken thighs or chicken breasts',
+    {
+      quantity: 1.5,
+      unit: 'pound',
+      ingredient: 'boneless skinless chicken thighs',
+      alternatives: [
+        {quantity: null, unit: null, ingredient: 'chicken breasts'},
+      ],
+    },
+  ],
+  [
+    '1 Turkish or 1/2 California bay leaf',
+    {
+      quantity: 1,
+      unit: null,
+      ingredient: 'Turkish bay leaf',
+      alternatives: [
+        {quantity: 0.5, unit: null, ingredient: 'California bay leaf'},
+      ],
+    },
+  ],
+  [
     '1 kg sugar or 1.2kg honey',
     {
       quantity: 1,
@@ -631,5 +653,14 @@ describe('recipe parser eng: "or" alternatives from real recipes', () => {
   it('leaves "or" alone when alternatives are not asked for', () => {
     const result = parse('1 kg sugar or 1.2kg honey', 'eng');
     expect(result.alternatives).to.equal(undefined);
+  });
+
+  it('keeps describing words in front of the noun together', () => {
+    const front = parse('2 boneless, skinless chicken breasts', 'eng');
+    expect(front.ingredient).to.equal('boneless skinless chicken breasts');
+    expect(front.additional).to.equal(null);
+    const after = parse('4 chicken breasts, boneless, skinless', 'eng');
+    expect(after.ingredient).to.equal('chicken breasts');
+    expect(after.additional).to.equal('boneless, skinless');
   });
 });

@@ -1,5 +1,6 @@
 import {resultQuantityCaptured} from './quantity';
 import {getUnitSystem} from './parser-helpers';
+import {joinLeadingDescriptors} from './normalize';
 
 // "or" alternatives are split off before the rest of the parse, so that each
 // side is parsed on its own: the primary can no longer pick up the
@@ -239,7 +240,7 @@ function splitTopLevelCommas(text) {
 const cleanSegment = text =>
   text
     .replace(/^[\s,;:–—-]+/, '')
-    .replace(/[\s,;:–—-]+$/, '')
+    .replace(/[\s,;:–—*-]+$/, '')
     .trim();
 
 /**
@@ -316,7 +317,7 @@ function isIngredientList(items, instructionSet, strict) {
 export function splitOrAlternatives(rawLine, instructionWords = []) {
   if (typeof rawLine !== 'string' || !/\bor\b/i.test(rawLine)) return null;
   // Mojibake for ½ that some exports carry
-  const line = rawLine.replace(/¬Ω/g, '½');
+  const line = joinLeadingDescriptors(rawLine.replace(/¬Ω/g, '½'));
   const instructionSet = new Set(instructionWords.map(lower));
 
   const depths = depthMap(line);
@@ -605,6 +606,17 @@ export function parseSplitAlternatives(
   ) {
     // "coconut or olive oil" → "coconut oil"
     addition = sharedHead;
+  } else if (
+    coreWords.length === 1 &&
+    // A place word: "Turkish", "Japanese", "Italian"
+    /^\p{Lu}\p{Ll}+(?:ish|ese|ian)$/u.test(coreWords[0]) &&
+    first &&
+    first.hasQty &&
+    wordsOf(first.parsed.ingredient || '').length >= 2 &&
+    !hasWord(coreWords, headOf(first.parsed.ingredient))
+  ) {
+    // "1 Turkish or 1/2 California bay leaf" → "Turkish bay leaf"
+    addition = headOf(first.parsed.ingredient);
   } else if (
     first &&
     !first.hasQty &&
